@@ -1,5 +1,7 @@
 # 科学计算器 · VECTOR SC-12
 
+![preview](preview.png)
+
 直接用新版 **Chrome / Edge** 打开 `CSS-Scientific-Calculator.html`。这个文件可以单独拷走，断网可用，不需要服务器、Python 或浏览器扩展。页面用 CSP 禁止脚本，仅使用 HTML 和 CSS；请保留浏览器的 CSS 动画功能。
 
 - 用鼠标或触屏按键。试试 `2 + 3 × 4 =`（14），或在 DEG 下按 `sin 3 0 =`（0.5）。函数也可以后按，例如 `3 0 sin`。等号会补齐未闭合的括号。`2 (` 和 `2 π` 会自动补乘号。
@@ -7,7 +9,7 @@
 - `DEL` 逐位退格或撤回最近的操作，输错后可直接改；`AC` 清除当前算式。按等号后用运算符接着算，输入数字则开始新算式。`Ans` 取上次成功求值的结果。时钟键查看最近五条记录，点击记录载入其数值。`M+` / `M−` 将显示值加到存储器或从中扣除，`MR` 取出，`MC` 清空。刷新会清除全部状态。
 - 屏幕显示 12 位数字，较大或较小的结果自动用科学计数法。支持实数运算、5 层括号、6 次结构性撤销和 0! 到 69!。连续幂按键依次作用；计算右结合的幂请加括号，例如 `2 ^ (3 ^ 2)`。计算使用浏览器浮点数和保护位，并非任意精度运算。
 
-**实现和验证**：每次点击轮换三组 CSS 动画寄存器，CSS `if()`、`calc()` 及数学函数直接求值，七段液晶屏由 CSS 点亮。独立于下面的两个 REPL，不经过 RV32、MicroPython 或 Wasm。本仓库中 `surface.html` 是模板，`build.py` 只在构建时生成样式规则和按键标记，产物写在上一级目录的 `CSS-Scientific-Calculator.html`。以下命令在本目录运行；第一条只需 Python 3.10+ 标准库。第二条另需 Node.js、`playwright-core` 和 Chrome / Edge（或用 `BROWSER` 指定 Chromium 路径），在禁用页面脚本的情况下检查实际点亮的段码和触控操作，测试代码不会进入成品。
+**实现和验证**：每次点击轮换三组 CSS 动画寄存器，CSS `if()`、`calc()` 及数学函数直接求值，七段液晶屏由 CSS 点亮。本仓库中 `surface.html` 是模板，`build.py` 只在构建时生成样式规则和按键标记，产物写在上一级目录的 `CSS-Scientific-Calculator.html`。以下命令在本目录运行；第一条只需 Python 3.10+ 标准库。第二条另需 Node.js、`playwright-core` 和 Chrome / Edge（或用 `BROWSER` 指定 Chromium 路径），在禁用页面脚本的情况下检查实际点亮的段码和触控操作，测试代码不会进入成品。
 
 ```sh
 python build.py
