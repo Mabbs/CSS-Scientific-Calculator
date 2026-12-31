@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="theme-color" content="#e1e2de">
+<title>VECTOR SC-12 · 纯 CSS 科学计算器</title>
+<style>
+/*CIRCUIT*/
+*{box-sizing:border-box}
+:root{color-scheme:light;--ink:#202c24;--orange:#ff8c48;--mono:Consolas,'SFMono-Regular','Liberation Mono',monospace;font:16px/1.2 Arial,'Microsoft YaHei UI',sans-serif;color:#eee}
+body{margin:0;min-height:100vh;min-height:100svh;display:grid;place-items:center;padding:22px 10px 12px;
+  background:radial-gradient(circle at 1px 1px,#4f564c21 .75px,transparent .95px) 50% 50% / 20px 20px,
+  radial-gradient(ellipse at 26% 10%,#f4f4f0,transparent 65%),linear-gradient(118deg,#e5e7e2,#d4d6d1)}
+.machine{width:min(448px,100%,max(334px,51svh));min-width:0;container-type:inline-size;position:relative}
+.engine{--u:min(1cqw, .59svh);user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
+.case{position:relative;padding:0 5cqw calc(6.4 * var(--u));border:1px solid #202226;border-radius:7.2cqw 7.2cqw 8.3cqw 8.3cqw;
+  background:linear-gradient(113deg,#ffffff06,transparent 46%,#00000010),linear-gradient(#393d41,#34383d 55%,#303338);
+  box-shadow:inset 0 2px 1px #ffffff44,inset 2px 0 2px #ffffff1c,inset -2px -2px 3px #090a0c66,
+  0 1px #151719,0 3px #272a2e,0 5px #1e2023,0 7px #191b1f,0 8px 1px #17191c,1px 10px 3px #17191645,
+  4px 15px 12px #191e2038,10px 26px 30px #13181630,20px 54px 70px -18px #1d241f47}
+.case:before{content:'';position:absolute;inset:3px;border:1px solid #ffffff08;border-radius:inherit;pointer-events:none}
+header,.brand,.display-status,.bar,.cap,.panel-head,.tape .cap,.foot{display:flex;align-items:center}
+header{height:clamp(43px,calc(15.4 * var(--u)),70px);justify-content:space-between;padding:0 1cqw}
+.brand{gap:1.55cqw;line-height:1;white-space:nowrap}
+h1{font:italic 900 4.9cqw/1 'Arial Black',Arial,sans-serif;letter-spacing:-.15cqw;transform:scaleX(1.04);margin:0 1cqw 0 .35cqw;color:#f2f1e9;text-shadow:0 1px 1px #18191d}
+.mark{height:3.95cqw;width:1.45cqw;transform:skew(-24deg);margin:0 4.6cqw 0 .8cqw;background:var(--orange);box-shadow:2.05cqw 0 #ff813d,4.1cqw 0 #fa7032}
+.model{font:600 2.45cqw var(--mono);letter-spacing:.16cqw;color:#c4c6c6;padding:.43cqw .87cqw;border:1px solid #aeb1b377;border-radius:.8cqw}
+.solar{width:27cqw;height:clamp(19px,calc(6.7 * var(--u)),30px);border-radius:1cqw;border:1px solid #171719;
+  background:repeating-linear-gradient(90deg,transparent 0 calc(20% - 1px),#ab877955 calc(20% - 1px) 20%),
+  linear-gradient(155deg,#58443b 0%,#59453c 37%,#48352e 38%,#342827 85%);
+  box-shadow:0 1px 1px #ffffff3b,inset 0 1px 3px 1px #0d0f10ba}
+.bezel{padding:1.9cqw;background:linear-gradient(155deg,#191b1e,#24272a 83%);border-radius:3.3cqw;
+  box-shadow:0 1px 1px #ffffff40,inset 0 2px 3px #101113,inset 1px 0 2px #151718,inset -1px -1px #141619}
+.screen{position:relative;isolation:isolate;color:var(--ink);border-radius:1.65cqw;padding:2.4cqw 3.2cqw 3cqw;
+  background:linear-gradient(107deg,#ffffff0a,transparent 80%),linear-gradient(171deg,#b9c6af,#ccd6bf 40%,#c1ceb5);
+  box-shadow:inset 0 3px 6px #28352647,inset 2px 1px 2px #15271942,0 0 0 1px #080e0c;overflow:hidden}
+.screen:before{content:'';position:absolute;inset:0;pointer-events:none;z-index:1;background:linear-gradient(118deg,#ffffff13 0% 38%,transparent 38.3%)}
+.display-status{height:3.1cqw;gap:2.7cqw;font:bold 2.55cqw/1 Arial,sans-serif;letter-spacing:.06cqw}
+.display-status span{opacity:.16}
+@container style(--nmode:deg){.display-status .deg{opacity:1}}
+@container style(--nmode:rad){.display-status .rad{opacity:1}}
+@container style(--nstored:1){.display-status .m{opacity:1}}
+@container style(--nshift:1){.display-status .inv{opacity:1}}
+.battery{margin-left:auto;position:relative;border:.32cqw solid var(--ink);border-radius:.45cqw;height:2.55cqw;width:4.8cqw;display:flex;padding:.34cqw;gap:.32cqw}
+.battery i{background:currentColor;flex:1}.battery:after{position:absolute;content:'';right:-.9cqw;top:22%;height:56%;border-radius:0 .3cqw .3cqw 0;width:.65cqw;background:currentColor}
+.formula{font:500 4.6cqw/1.25 var(--mono);height:clamp(24px,calc(9.5 * var(--u)),44px);display:flex;justify-content:flex-end;align-items:center;white-space:pre;overflow:hidden;letter-spacing:-.08cqw;gap:0}
+.formula:before,.formula:after{flex:none}.formula:before{content:var(--line)}.formula:after{content:var(--ghost);opacity:.35}
+@container style(--action:error){.formula:before{content:var(--msg);font:bold 3.6cqw 'Microsoft YaHei UI',sans-serif;color:#60321d}.formula:after{content:''}}
+.readout{display:flex;align-items:center;justify-content:flex-end;height:clamp(32px,calc(11.2 * var(--u)),51px);position:relative;margin:1cqw -.35cqw 0;filter:drop-shadow(.21cqw .32cqw .08cqw #25362029)}
+.spoken{position:absolute;clip-path:inset(50%);white-space:nowrap;width:1px;height:1px;overflow:hidden}.spoken:after{content:var(--spoken)}
+.cells{display:flex;justify-content:space-between;width:94%;height:100%;margin-right:1%;transform:skew(-4deg);flex:none}
+.cell{height:100%;width:6.8%;position:relative}
+.cell i,.sign{position:absolute;display:block;background:currentColor;opacity:.047}
+.cell :is(.seg-a,.seg-g,.seg-d){left:5%;width:90%;height:9.3%;clip-path:polygon(0 46%,11% 0,89% 0,100% 46%,85% 100%,15% 100%)}
+.seg-a{top:0}.seg-g{top:45.35%}.cell .seg-d{bottom:0;transform:rotate(180deg)}
+.cell :is(.seg-b,.seg-c,.seg-e,.seg-f){height:46%;width:17.4%;clip-path:polygon(0 10%,54% 0,100% 12%,100% 88%,54% 100%,0 91%)}
+.seg-f,.seg-e{left:0}.seg-b,.seg-c{right:0;transform:scaleX(-1)}.seg-f,.seg-b{top:2.4%}.seg-e,.seg-c{bottom:2.4%}
+.cell .point{width:17%;aspect-ratio:1;right:-23%;bottom:.5%;border-radius:27%}
+.sign{left:0;top:46%;height:8%;width:4%;border-radius:.2cqw}
+@container style(--punct:1){.cell .point{opacity:1}}
+@container style(--negative:1){.sign{opacity:1}}
+.exponent{display:none;font:700 3.1cqw/1 var(--mono);position:absolute;right:-.6cqw;top:0}
+@container style(--scientific:1){.cells{width:84%;margin-right:10%}.exponent{display:block}.exponent:after{content:var(--showsuffix)}}
+.bar,.grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));column-gap:2.4cqw}
+.bar{position:relative;grid-template-columns:2.55fr repeat(5,1fr);gap:1.9cqw;padding:calc(4.3 * var(--u)) 0 calc(3.2 * var(--u));border-bottom:1px solid #1b1d20;box-shadow:0 1px #ffffff18}
+.key{position:relative;min-width:0;cursor:pointer;touch-action:manipulation}
+.key input{display:none;appearance:none;position:absolute;inset:-3px -2px -5px;width:calc(100% + 4px);height:calc(100% + 8px);margin:0;opacity:0;cursor:pointer;z-index:2;touch-action:manipulation}
+.cap{justify-content:center;position:relative;width:100%;height:100%;font-weight:600;pointer-events:none}
+:is(.grid,.bar) .cap{--top:#53585e;--base:#43474d;--lip:#292c30;--travel:3px;
+  color:#f5f5f2;border-radius:2.15cqw;background:linear-gradient(165deg,#ffffff09,transparent 38%),linear-gradient(var(--top),var(--base));
+  box-shadow:inset 0 1px 1px #ffffff42,inset 1px 0 #ffffff12,inset -1px -1px #14151926,
+   0 var(--travel) var(--lip),0 var(--travel) 0 1.25px #16181b,0 calc(var(--travel) + 1px) 3px 1px #14171a90,
+   0 0 0 1.5px #17191c;transition:transform 55ms,filter 80ms}
+.bar .key{height:clamp(23px,calc(6.5 * var(--u)),30px)}
+.bar .cap{border-radius:1.65cqw;--travel:2px;--top:#464a50;--base:#393d42;font-size:max(10px,2.85cqw);color:#e1e2e0;letter-spacing:.1px}
+.bar .k-mode .cap{background:#22262a;border-radius:2cqw;box-shadow:0 1px #ffffff2e,inset 0 1px 3px #0b0d0fb3,0 -1px #1d2024;padding:.5cqw;gap:.5cqw;height:110%;top:-5%;font-size:max(10px,2.65cqw)}
+.k-mode span{flex:1;display:grid;place-items:center;height:100%;color:#aaafb4;z-index:1}
+.k-mode .cap:before{content:'';position:absolute;left:.55cqw;top:.45cqw;bottom:.45cqw;width:calc(50% - .55cqw);border-radius:1.45cqw;background:linear-gradient(#666b71,#51555c);box-shadow:inset 0 1px 1px #ffffff40,0 1px 3px #0008;transition:transform .14s}
+@container style(--nmode:rad){.k-mode .cap:before{transform:translateX(100%)}.k-mode span+span{color:#fff}}
+@container style(--nmode:deg){.k-mode span:first-child{color:#fff}}
+.k-history i{width:3.5cqw;height:3.5cqw;position:relative;border:1.65px solid;border-radius:50%;border-left-color:transparent;transform:rotate(-14deg)}
+.k-history i:before{content:'';position:absolute;left:-20%;top:-6%;border:solid;border-width:0 0 1.6px 1.6px;width:30%;height:30%}
+.k-history i:after{content:'';position:absolute;left:40%;top:14%;width:27%;height:39%;transform:skewY(30deg) rotate(14deg);border:solid;border-width:0 0 1.4px 1.4px}
+.keys{position:relative}.science{padding:calc(5.8 * var(--u)) 0 calc(4.2 * var(--u));row-gap:calc(5.9 * var(--u))}
+.science .key{height:clamp(29px,calc(8.7 * var(--u)),39px)}
+.science .key:nth-child(n+11){margin-top:calc(-2.65 * var(--u))}
+.science .cap{font-size:max(14px,4.15cqw);font-weight:500;line-height:1;letter-spacing:.025em}
+.science em{position:absolute;top:calc(-4.55 * var(--u));left:0;right:0;text-align:center;color:#ffb27a;font:500 clamp(10px,calc(3 * var(--u)),13px)/1.15 Arial,sans-serif;letter-spacing:.04em}
+.science .k-shift .cap{color:#ffad6f;--top:#55524e;--base:#48433f;font-size:4cqw;font-weight:bold}
+.science :is(.k-square,.k-power,.k-pi) span{font:italic 600 5.2cqw Georgia,serif}
+.science :is(.k-sqrt,.k-neg) span{font-size:5.05cqw}
+@container style(--nshift:1){.science .k-shift .cap{--top:#ffad6f;--base:#f98a46;--lip:#ab5024;color:#331d14}.science .cap:has(em) span{visibility:hidden}.science .cap em{top:50%;transform:translateY(-50%);font-size:4.25cqw;font-weight:600}}
+.main{row-gap:clamp(9px,calc(3.05 * var(--u)),14px);border-top:1px solid #1b1d20;padding-top:calc(3.65 * var(--u));box-shadow:inset 0 1px #ffffff18}
+.main .key{height:clamp(38px,calc(11.1 * var(--u)),50px)}
+.main .cap{--top:#eaeae6;--base:#d3d4d1;--lip:#919491;--travel:4px;color:#20242a;font-size:6.15cqw;font-weight:600;border-radius:2.55cqw}
+.main :is(.k-del,.k-ac) .cap{--top:#697079;--base:#545b62;--lip:#33383d;color:#fff;font-size:4.05cqw;font-weight:700;letter-spacing:.03em}
+.main .k-ac .cap{color:#ffb182;--top:#534d4a;--base:#48413e;--lip:#322b28}
+.main :is(.k-plus,.k-minus,.k-div,.k-mul) .cap{--top:#777e86;--base:#636970;--lip:#40454b;color:white;font-size:6.65cqw;font-weight:500}
+.main .k-ans .cap{font-size:4.4cqw;font-weight:600}
+.main .k-equals{grid-column:span 2}.main .k-equals .cap{--top:#ff914e;--base:#fa712f;--lip:#b94a1c;color:#2b211c;font-size:7.4cqw;font-weight:500}
+.key:has(input:focus-visible) .cap,button:focus-visible{outline:2px solid #ffb37b;outline-offset:3px}
+@media(hover:hover){.key:hover .cap{filter:brightness(1.095)}.tape .key:hover,.panel-head .key:hover{background:#ffffff12}}
+:is(.bar,.grid) .key:not(.k-mode):active .cap{transform:translateY(calc(var(--travel) - 1px));filter:brightness(.94);transition:none}
+.foot{justify-content:center;gap:3cqw;margin-top:calc(7.4 * var(--u) + 4px);color:#565b58;font-size:12px;letter-spacing:.04em}
+.foot b{font:600 11px/14px Arial;border:1px solid;border-radius:50%;width:15px;text-align:center;margin-right:6px}
+.foot .key{padding:6px}.foot .key:hover{color:#161a19}.foot .tag{font:600 12px var(--mono);letter-spacing:1.6px}
+.foot:before{content:'';height:11px;width:1px;background:#76797266}.foot .tag{order:-1}
+.panel{display:none;position:absolute;z-index:3;inset:1.5cqw -1cqw -2cqw;background:#303439;border-radius:2cqw;box-shadow:inset 0 0 0 1px #ffffff0e;padding:0 3cqw;color:#e9eae6;overflow:auto;scrollbar-width:thin;scrollbar-color:#60646a transparent}
+.panel-head{position:sticky;top:0;z-index:4;height:11cqw;gap:2cqw;background:#303439;border-bottom:1px solid #ffffff26}
+.panel-head b{font-size:4cqw;margin-right:auto}.panel-head b:before{content:'计算记录'}
+.panel-head .key{color:#efb38c;font-size:3.2cqw;padding:1.5cqw;border-radius:1cqw}.panel-head .k-exit{font:5.5cqw/1 Arial;color:#fff}
+.guide,.tape,.empty{display:none}.empty{font-size:3.5cqw;color:#bcc0c3;text-align:center;padding-top:18cqw}
+.guide{font-size:max(13px,3.34cqw);line-height:1.68;color:#d6d9dd}.guide p{margin:2.8cqw 0}.guide b{color:#ffae77}.guide small{font-size:.88em;color:#adb3b7}
+.tape .cap{padding:2.7cqw 1cqw;justify-content:space-between;align-items:baseline;gap:2cqw;font:4cqw var(--mono);border-bottom:1px solid #ffffff20}
+.tape span{font-size:3.5cqw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#ced2d7}.tape strong{color:#ffb27e;flex:none}
+.tape p{color:#b3b6b8;font-size:3cqw}
+@container style(--npanel:history){.panel,.tape{display:block}}
+@container style(--nhused0:0){.empty{display:block}.tape p,.k-clearHistory{display:none}}
+@container style(--npanel:help){.panel,.guide{display:block}.panel-head b:before{content:'使用说明'}.k-clearHistory{display:none}}
+.warning{max-width:420px;color:#311c13;background:#ffc59d;padding:12px;margin:0 0 10px;border-radius:12px}
+@supports (width:if(style(--x:1):1px;else:0px)) and (width:calc(1px * pow(2,2))){.warning{display:none}}
+@media(max-height:730px){body{padding-top:10px}.engine{--u:max(3px,min(1cqw,.56svh))}.foot{margin-top:18px}.screen{padding-block:1.8cqw}.case{padding-bottom:5cqw}.science{padding-top:5.3cqw;row-gap:5.3cqw}.science .key:nth-child(n+11){margin-top:-2.4cqw}.science em{top:-4cqw;font-size:2.85cqw}}
+@media(max-width:370px){.engine{--u:max(3.1px,1cqw)}.science{row-gap:18px}.science em{top:-14px}.main{row-gap:11px}.bar{padding:13px 0 10px}.bar .key{height:25px}}
+@media(prefers-reduced-motion:reduce){.cap,.cap:before{transition:none!important}}
+</style>
+</head>
+<body>
+<main class="machine" aria-label="科学计算器">
+<div class="warning">此计算器需要 CSS if() 和自定义函数，请用新版 Chrome 或 Edge 打开。</div>
+<div class="engine">
+  <section class="case">
+    <header>
+      <div class="brand"><i class="mark"></i><h1>VECTOR</h1><span class="model">SC-12</span></div>
+      <div class="solar" aria-hidden="true"></div>
+    </header>
+    <div class="bezel">
+      <div class="screen">
+        <div class="display-status"><span class="deg">DEG</span><span class="rad">RAD</span><span class="inv">2nd</span><span class="m">M</span><div class="battery" aria-hidden="true"><i></i><i></i><i></i></div></div>
+        <div class="formula"></div>
+        <div class="readout" role="status" aria-live="polite"><span class="spoken"></span><i class="sign"></i><div class="cells" aria-hidden="true"><!--CELLS--></div><span class="exponent"></span></div>
+      </div>
+    </div>
+    <div class="bar"><!--ROW--></div>
+    <div class="keys">
+      <div class="grid science"><!--SCI--></div>
+      <div class="grid main"><!--MAIN--></div>
+      <aside class="panel">
+        <div class="panel-head"><b></b><!--CLEAR--><!--EXIT--></div>
+        <div class="tape"><p>点击结果，带回当前算式</p><!--HISTORY--><div class="empty">按下等号后，这里会保留最近五次计算。</div></div>
+        <div class="guide">
+          <p><b>输入</b>　点按屏幕键盘。先乘除后加减，等号会补齐右括号。试试 2 × ( 3 + 4 =。</p>
+          <p><b>科学函数</b>　先按 sin 再按 3 0 =，或先输入 30 再按 sin。DEG 是角度，RAD 是弧度。按 2nd 使用橙色标注的第二功能。</p>
+          <p><b>编辑</b>　DEL 删除一位或撤回最近操作；AC 清除当前算式。求值后按运算符接着算，按数字另起一行。</p>
+          <p><b>复用</b>　Ans 调用上次结果。时钟键查看历史。M+ / M− 累加或扣除当前显示值，MR 取出，MC 清空。</p>
+          <p><small>12 位显示 · 5 层括号 · 纯 CSS 离线计算<br>刷新会清空记录。请使用新版 Edge / Chrome。</small></p>
+        </div>
+      </aside>
+    </div>
+  </section>
+  <div class="foot"><span class="tag">PURE CSS</span><!--HELP--></div>
+</div>
+</main>
+</body>
+</html>
