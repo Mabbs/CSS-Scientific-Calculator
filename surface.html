@@ -120,7 +120,7 @@ h1{font:italic 900 4.9cqw/1 'Arial Black',Arial,sans-serif;letter-spacing:-.15cq
 @container style(--nhused0:0){.empty{display:block}.tape p,.k-clearHistory{display:none}}
 @container style(--npanel:help){.panel,.guide{display:block}.panel-head b:before{content:'使用说明'}.k-clearHistory{display:none}}
 .warning{max-width:420px;color:#311c13;background:#ffc59d;padding:12px;margin:0 0 10px;border-radius:12px}
-@supports (width:if(style(--x:1):1px;else:0px)) and (width:calc(1px * pow(2,2))){.warning{display:none}}
+@supports (width:if(style(--x:1):1px;else:0px)) and (width:calc(1px * pow(2,2))){main .warning{display:none}}
 @media(max-height:730px){body{padding-top:10px}.engine{--u:max(3px,min(1cqw,.56svh))}.foot{margin-top:18px}.screen{padding-block:1.8cqw}.case{padding-bottom:5cqw}.science{padding-top:5.3cqw;row-gap:5.3cqw}.science .key:nth-child(n+11){margin-top:-2.4cqw}.science em{top:-4cqw;font-size:2.85cqw}}
 @media(max-width:370px){.engine{--u:max(3.1px,1cqw)}.science{row-gap:18px}.science em{top:-14px}.main{row-gap:11px}.bar{padding:13px 0 10px}.bar .key{height:25px}}
 @media(prefers-reduced-motion:reduce){.cap,.cap:before{transition:none!important}}
@@ -129,15 +129,16 @@ h1{font:italic 900 4.9cqw/1 'Arial Black',Arial,sans-serif;letter-spacing:-.15cq
 <body>
 <main class="machine" aria-label="科学计算器">
 <div class="warning">此计算器需要 CSS if() 和自定义函数，请用新版 Chrome 或 Edge 打开。</div>
+<!--START-->
 <div class="engine">
   <section class="case">
     <header>
       <div class="brand"><i class="mark"></i><h1>VECTOR</h1><span class="model">SC-12</span></div>
-      <div class="solar" aria-hidden="true"></div>
+      <div class="solar" aria-hidden="true"></div><!--POWER-->
     </header>
     <div class="bezel">
       <div class="screen">
-        <div class="display-status"><span class="deg">DEG</span><span class="rad">RAD</span><span class="inv">2nd</span><span class="m">M</span><div class="battery" aria-hidden="true"><i></i><i></i><i></i></div></div>
+        <div class="display-status"><span class="deg">DEG</span><span class="rad">RAD</span><span class="inv">2nd</span><span class="m">M</span><!--BATTERY--></div>
         <div class="formula"></div>
         <div class="readout" role="status" aria-live="polite"><span class="spoken"></span><i class="sign"></i><div class="cells" aria-hidden="true"><!--CELLS--></div><span class="exponent"></span></div>
       </div>
@@ -154,13 +155,14 @@ h1{font:italic 900 4.9cqw/1 'Arial Black',Arial,sans-serif;letter-spacing:-.15cq
           <p><b>科学函数</b>　先按 sin 再按 3 0 =，或先输入 30 再按 sin。DEG 是角度，RAD 是弧度。按 2nd 使用橙色标注的第二功能。</p>
           <p><b>编辑</b>　DEL 删除一位或撤回最近操作；AC 清除当前算式。求值后按运算符接着算，按数字另起一行。</p>
           <p><b>复用</b>　Ans 调用上次结果。时钟键查看历史。M+ / M− 累加或扣除当前显示值，MR 取出，MC 清空。</p>
-          <p><small>12 位显示 · 5 层括号 · 纯 CSS 离线计算<br>刷新会清空记录。请使用新版 Edge / Chrome。</small></p>
+          <!--POWER_GUIDE--><p><small>12 位显示 · 5 层括号 · 纯 CSS 离线计算<br>刷新会清空记录。<!--BROWSER--></small></p>
         </div>
       </aside>
     </div>
   </section>
-  <div class="foot"><span class="tag">PURE CSS</span><!--HELP--></div>
+  <div class="foot"><!--FOOT--><!--HELP--></div>
 </div>
+<!--END-->
 </main>
 </body>
 </html>

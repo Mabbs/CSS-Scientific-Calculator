@@ -1,0 +1,53 @@
+/* Physical power switch. The hit area includes the power symbol and gutter. */
+header{gap:3.25cqw}
+.solar{width:19cqw;margin-left:auto}
+.power{position:relative;display:flex;align-items:center;gap:1.65cqw;height:100%;flex:none}
+.power :is(.shutdown,.reset){position:absolute;inset:0;z-index:1;width:100%;height:100%;margin:0;padding:0;
+  opacity:0;cursor:pointer;touch-action:manipulation}
+.reset{display:none}
+.power-icon{position:relative;width:3.65cqw;height:3.65cqw;border:.48cqw solid;border-top-color:transparent;
+  border-radius:50%;color:#e4e4dd;filter:drop-shadow(0 1px 0 #15171a)}
+.power-icon:before{content:'';position:absolute;top:-.85cqw;height:2.3cqw;left:50%;width:.5cqw;
+  transform:translateX(-50%);border-radius:1cqw;background:currentColor}
+.switch{width:16.6cqw;height:7.4cqw;border-radius:1.65cqw;position:relative;display:flex;align-items:center;
+  background:linear-gradient(#17191c,#272a2d);box-shadow:inset 0 1px 3px 1px #090a0c,0 1px 0 #ffffff42,0 -1px 1px #141619}
+.switch b{width:50%;text-align:center;font:700 max(9px,2.65cqw)/1 var(--mono);letter-spacing:.07em;
+  color:#ffb47d;text-shadow:0 0 1.9cqw #ff7c324f}
+.switch b+b{color:#bcc0c5;text-shadow:none}
+.switch i{position:absolute;inset:.55cqw 50% .55cqw .55cqw;border-radius:1.15cqw;transform:translateX(100%);
+  background:linear-gradient(#ffab6d,#ff8039 72%,#e5692b);transition:transform .15s ease-out;
+  box-shadow:inset 0 1px 1px #fff8,inset 0 -1px 1px #85320e99,0 1px 3px 1px #0009}
+.switch i:before{content:'';position:absolute;inset:23% 0;margin:auto;width:.42cqw;border-radius:.4cqw;
+  background:#42200669;box-shadow:0 1px #fff4,-1.15cqw 0 #42200669,-1.15cqw 1px #fff4,1.15cqw 0 #42200669,1.15cqw 1px #fff4}
+.power :focus-visible ~ .switch{outline:2px solid #ffb37b;outline-offset:3px}
+@media(hover:hover){.power:hover .switch i{filter:brightness(1.12)}}
+.power:active .switch i{filter:brightness(.91)}
+@media(prefers-reduced-motion:reduce){.switch i{transition:none}}
+
+/* Keep the expression and the result readable even at zero charge. */
+.charge{margin-left:auto;display:flex;align-items:center;gap:1.35cqw;font:700 max(10px,3.05cqw)/1 var(--mono);letter-spacing:0}
+.percent:after{content:var(--percent)}
+.charge .battery{width:7.6cqw;height:3.3cqw;margin:0 .9cqw 0 0;gap:.36cqw;padding:.36cqw;border-color:currentColor}
+.battery i{opacity:clamp(.12,var(--bars) - var(--index),1)}
+.battery i:nth-child(1){--index:0}.battery i:nth-child(2){--index:1}
+.battery i:nth-child(3){--index:2}.battery i:nth-child(4){--index:3}
+.power-alert{font:700 max(9px,2.6cqw)/1 'Microsoft YaHei UI',sans-serif;white-space:nowrap}
+@container style(--power:low) or style(--power:empty){.charge{color:#823b19}}
+@container style(--power:low){.power-alert:after{content:'低电量'}}
+@container style(--power:empty){.power-alert:after{content:'电量耗尽'}}
+
+/* An empty battery leaves the last readout on the LCD. Manual OFF blanks it. */
+.engine:has(.shutdown:not(:checked)){--power:off}
+.foot{min-height:28px}
+.power-hint{order:-1}
+@container style(--power:off) or style(--power:empty){
+  .shutdown,.panel,.foot:before,.foot .key,.power-hint,.engine .key label{display:none}
+  .reset{display:block}
+  .switch i{transform:translateX(0)}
+  .key{pointer-events:none}
+  .foot:after{content:'按右上角电源开关，开机并复位'}
+}
+@container style(--power:off){
+  .screen>*{visibility:hidden}
+  .screen{background:linear-gradient(165deg,#aab5a1,#bcc5b1 65%,#b5bfaa)}
+}

@@ -25,13 +25,15 @@ jobs:
           python-version: "3.x"
 
       - name: Build calculator
-        run: python build.py
+        run: |
+          python build.py
+          python build.py --webkit
 
       - name: Assemble site
         run: |
           mkdir -p _site
           cp ../CSS-Scientific-Calculator.html _site/index.html
-          cp preview.png _site/preview.png
+          cp ../VECTOR-WebKit.html _site/VECTOR-WebKit.html
 
       - uses: actions/configure-pages@v5
         with:

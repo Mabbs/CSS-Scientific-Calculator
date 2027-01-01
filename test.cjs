@@ -1,18 +1,24 @@
 // External browser checks only. The document never enables script execution.
-const {chromium} = require('playwright-core');
+const {chromium,webkit} = require('playwright-core');
 const {pathToFileURL} = require('node:url');
 const path = require('node:path');
 const assert = require('node:assert/strict');
 
 async function main(){
-  const browser=await chromium.launch({headless:true,executablePath:process.env.BROWSER||'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe'});
+  const wk=process.argv[2]==='--webkit';
+  const tape=wk || process.argv[2]==='--tape';
+  const args=process.argv.slice(tape?3:2);
+  const panelsOnly=tape && args[0]==='--panels';
+  const browser=wk ? await webkit.launch({headless:true,executablePath:process.env.WK_BIN})
+                   : await chromium.launch({headless:true,executablePath:process.env.BROWSER||'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe'});
   try {
     const page=await browser.newPage({javaScriptEnabled:false,viewport:{width:1280,height:900}});
-    page.setDefaultTimeout(3000);
-    const url=pathToFileURL(path.join(__dirname,'../CSS-Scientific-Calculator.html')).href;
+    page.setDefaultTimeout(10000);
+    const url=pathToFileURL(path.join(__dirname,tape?'../VECTOR-WebKit.html':'../CSS-Scientific-Calculator.html')).href;
     await page.goto(url);
     assert.equal(await page.locator('script,iframe,object,link').count(),0);
-    console.log('Edge',browser.version());
+    console.log(wk?'WebKit':'Chromium',browser.version(),tape?'radio log':'animations');
+    assert.equal(await page.locator('.warning').isVisible(),false);
     const engine=await page.locator('.engine').elementHandle();
     const sample=()=>engine.evaluate((node,fields)=>{
       const s=getComputedStyle(node), out={};
@@ -23,13 +29,20 @@ async function main(){
         const lit=[...cell.children].slice(0,7).filter(s=>css(s,'opacity')==='1').map(s=>s.className.at(-1)).join('');
         return (lit?patterns.indexOf(lit):' ')+(css(cell.querySelector('.point'),'opacity')==='1'?'.':'');
       }).join('').trim();
-      out.readout=css(node.querySelector('.spoken'),'content','::after');
+      // WebKit serializes adjacent CSS strings separately; Blink merges them.
+      const text=el=>css(el,'content','::after').split(/(?<=")\s+(?=")/).map(x=>JSON.parse(x)).join('');
+      out.readout=text(node.querySelector('.spoken'));
       out.formula=css(node.querySelector('.formula'),'content','::before');
+      if(node.querySelector('.charge')){
+        out.percent=text(node.querySelector('.percent'));
+        out.bars=[...node.querySelectorAll('.battery i')].filter(el=>css(el,'opacity')==='1').length;
+        out.alert=css(node.querySelector('.power-alert'),'content','::after');
+      }
       if(css(node.querySelector('.sign'),'opacity')==='1') out.digits='−'+out.digits;
       const exp=node.querySelector('.exponent');
-      if(css(exp,'display')!=='none')out.digits+=JSON.parse(css(exp,'content','::after'));
+      if(css(exp,'display')!=='none')out.digits+=text(exp);
       return out;
-    },process.env.FIELDS||'bank key action issue npanel nstored nmode ndepth nhused0 nhused4');
+    },process.env.FIELDS||'bank cursor power key action issue npanel nstored nmode ndepth nhused0 nhused4 nans nshift');
     const positions=()=>page.locator('.key').evaluateAll(keys=>Object.fromEntries(keys.map(el=>{
       const r=el.getBoundingClientRect();return [el.dataset.key,[r.x+r.width/2,r.y+r.height/2]];
     })));
@@ -43,7 +56,7 @@ async function main(){
       if(process.env.TRACE)console.log(await sample());
     };
     if(process.env.TRACE)console.log(await sample());
-    if(process.env.PERF){
+    if(process.env.PERF && !wk){
       const cdp=await page.context().newCDPSession(page);
       await cdp.send('Performance.enable');
       const metrics=async()=>Object.fromEntries((await cdp.send('Performance.getMetrics')).metrics.filter(x=>['RecalcStyleCount','RecalcStyleDuration','TaskDuration','LayoutDuration','Timestamp'].includes(x.name)).map(x=>[x.name,x.value]));
@@ -59,8 +72,8 @@ async function main(){
       await click('ac');
     }
     const press=async seq=>{for(const key of seq.split(' ')) await click(key);return sample()};
-    if(process.argv.length>2){
-      const s=await press(process.argv.slice(2).join(' '));
+    if(args.length && !panelsOnly){
+      const s=await press(args.join(' '));
       console.log(s);
       if(process.env.SHOT)await page.screenshot({path:path.resolve(process.env.SHOT),fullPage:true});
       return;
@@ -110,27 +123,79 @@ async function main(){
       ['ac 1 0 power 9 9 equals','1ᴇ+99'],['recip equals','1ᴇ−99'],
     ];
     const failures=[];
-    for(const [seq,expect,issue='ok'] of tests){
+    const checkBattery=(s,used)=>{
+      const left=64-used;
+      assert.equal(s.cursor,String(used));
+      assert.equal(s.percent,Math.round(100*left/64)+'%');
+      assert.equal(s.bars,Math.ceil(left/16));
+      assert.equal(s.power,left===0?'empty':left<=16?'low':'on');
+      assert.equal(s.alert,left===0?'"电量耗尽"':left<=16?'"低电量"':'none');
+    };
+    const reset=async()=>{
+      if(await page.locator('.shutdown').isVisible()){
+        await page.locator('.shutdown').click();
+        assert.equal(await page.locator('.readout').isVisible(),false);
+        assert.equal(await page.locator('.panel').isVisible(),false);
+        assert.equal(await page.locator('.key label:visible').count(),0);
+      }
+      await page.locator('.reset').click();
+      const s=await sample();
+      checkBattery(s,0);
+      assert.deepEqual([s.digits,s.nmode,s.nshift,s.nstored,s.nans,s.nhused0,s.npanel],['0','deg','0','0','0','0','pad']);
+      assert.equal(await page.locator('.readout').isVisible(),true);
+      assert.equal(await page.locator('.slot :checked').count(),0);
+    };
+    if(tape && !panelsOnly)await reset();
+    // Reset only between independent groups. Keep DEL, Ans, mode, memory
+    // and history chains intact. All upstream inputs and expectations stay.
+    const breaks=new Set([8,14,26,36,44,55,64,72,78,82]);
+    const start=panelsOnly?82:0;  // Last batch populates all five history slots.
+    for(const [index,[seq,expect,issue='ok']] of tests.entries()){
+      if(index<start)continue;
+      if(tape && breaks.has(index))await reset();
       const s=await press(seq);
-      if(s.digits!==expect || s.issue!==issue || JSON.parse(s.readout)!==s.digits){
+      if(s.digits!==expect || s.issue!==issue || s.readout!==s.digits){
         console.error('FAIL',seq,expect,issue,s);failures.push(seq);
       }
     }
-    console.log('Completed',tests.length,'cases;',failures.length,'failed');
+    console.log('Completed',tests.length-start,'cases;',failures.length,'failed');
     assert.equal((await press('help')).npanel,'help');
     assert.equal((await press('exit')).npanel,'pad');
-    const tape=await press('history');
-    assert.equal(tape.nhused4,'1');assert.equal(tape.npanel,'history');
+    const history=await press('history');
+    assert.equal(history.nhused4,'1');assert.equal(history.npanel,'history');
     assert.equal((await press('clearHistory')).nhused0,'0');
-    await press('exit ac 2 plus 2 equals');
+    await press('exit');
+    if(tape){
+      await reset();
+      const saved=await press('mode 7 equals mplus ac history');
+      checkBattery(saved,6);
+      assert.deepEqual([saved.nmode,saved.nstored,saved.nhused0,saved.npanel],['rad','1','1','history']);
+      await reset();
+      const seq=('1 '+'plus 1 '.repeat(31)+'equals').split(' ');
+      let previous=0;
+      for(const used of [1,16,32,47,48,63,64]){
+        const s=await press(seq.slice(previous,used).join(' '));
+        checkBattery(s,used);
+        previous=used;
+      }
+      const full=await sample();
+      assert.equal(full.digits,'32');assert.match(full.formula,/=/);
+      assert.equal(await page.locator('.readout').isVisible(),true);
+      assert.equal(await page.locator('.shutdown').isVisible(),false);
+      assert.deepEqual(await press('9 ac'),full);
+      await reset();
+      assert.equal((await press('1 2 plus 3 equals')).digits,'15');
+      console.log('Battery levels, discharge, locked keys and power cycling passed.');
+    }
+    await press('ac 2 plus 2 equals');
     for(const [width,height] of [[1280,720],[1024,768],[1200,640],[390,844],[360,740],[320,568]]){
       await page.setViewportSize({width,height});
       xy=await positions();
       assert.equal((await sample()).digits,'4','resize must preserve the result');
       const sizes=await page.evaluate(()=>{
         const r=document.querySelector('.case').getBoundingClientRect();
-        const keys=[...document.querySelectorAll('.grid .key,.bar .key')];
-        const misses=keys.filter(key=>{const b=key.getBoundingClientRect();return document.elementFromPoint(b.x+b.width/2,b.y+b.height/2)?.closest('.key')!==key;});
+        const keys=[...document.querySelectorAll('.grid .key,.bar .key,.power')];
+        const misses=keys.filter(key=>{const b=key.getBoundingClientRect();return document.elementFromPoint(b.x+b.width/2,b.y+b.height/2)?.closest('.key,.power')!==key;});
         return {width:document.documentElement.scrollWidth,top:r.top,bottom:r.bottom,misses:misses.map(k=>k.dataset.key)};
       });
       console.log(width,height,sizes);
@@ -143,7 +208,14 @@ async function main(){
     await touch.goto(url);
     for(const key of ['1','1','plus','5','equals'])await touch.locator('.k-'+key).tap();
     const text=await touch.locator('.spoken').evaluate(el=>getComputedStyle(el,'::after').content);
-    assert.equal(text,'"16"');
+    assert.equal(text.split(/(?<=")\s+(?=")/).map(x=>JSON.parse(x)).join(''),'16');
+    if(tape){
+      await touch.locator('.power').tap();
+      assert.equal(await touch.locator('.readout').isVisible(),false);
+      await touch.locator('.power').tap();
+      assert.equal(await touch.locator('.readout').isVisible(),true);
+      assert.equal(await touch.locator('.percent').evaluate(el=>getComputedStyle(el,'::after').content),'"100%"');
+    }
     console.log('Touch, resizing and panel checks passed.');
     assert.deepEqual(failures,[]);
   } finally {await browser.close()}

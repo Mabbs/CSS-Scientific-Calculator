@@ -1,11 +1,13 @@
 """Build the standalone calculator. Python emits wiring, never evaluates user input."""
 from html import escape
 from pathlib import Path
+import argparse
 import re
 
 HERE = Path(__file__).resolve().parent
 OUT = HERE.parent / 'CSS-Scientific-Calculator.html'
 DEPTH, UNDO, HISTORY = 5, 6, 5
+STEPS = 64  # In the optional WebKit build only. Two DOM levels per keypress.
 
 
 def v(key):
@@ -18,6 +20,12 @@ def choose(key, cases, default):
 
 def when(key, val, yes, no):
     return choose(key, {val:yes}, no)
+
+
+def quotient(value, divisor):
+    # WebKit can round(down,1e11 / 1e11) to 0. Remove the remainder
+    # before dividing, then round the (mathematically integral) quotient.
+    return f'round(round(down,{value},{divisor}) / {divisor})'
 
 
 class Circuit:
@@ -40,7 +48,18 @@ class Circuit:
         self.branches.append('@container '+check+'{.engine{\n'+'\n'.join(self.rules[start:])+'\n}}')
         del self.rules[start:]
 
-    def emit(self):
+    def tape_rules(self):
+        # Every port reads the parent's computed outputs. Its child .tick
+        # can now reuse the same variable names without a dependency cycle.
+        # Unused ports pass the result through unchanged, including errors.
+        save = ''.join(f'--old-{k}:var(--n{k});' for k in self.registers)
+        load = [f'  --{k}:var(--old-{k},{initial});' for k, initial in self.registers.items()]
+        return ['.port,.tick{display:contents}', '.port{--button:skip}',
+                '.slot:has(>:checked) + .port{--cursor:var(--next);'+save+'}',
+                '@container not style(--button:skip){.tick{\n'+'\n'.join(load+self.rules)+'\n}}',
+                *(rule.replace('.engine{', '.tick{') for rule in self.branches)]
+
+    def animation_rules(self):
         # The new radio selects the previous bank to pause (capture) and a
         # different frozen bank to read. The third bank runs with constant
         # inputs. No timer or key-release delay is needed between presses.
@@ -55,6 +74,10 @@ class Circuit:
                 frames.append(f'--{active}-{k}:var(--in-{active}-{k},{initial});')
             out += ['@keyframes '+active+'{0%,100%{'+''.join(frames)+'}}',
                     '@container style(--bank:'+active+'){.engine{\n  '+'\n  '.join(decl)+'\n}}']
+        return out
+
+    def emit(self, tape):
+        out = self.tape_rules() if tape else self.animation_rules()
         # Blink detects a cycle when it resolves nested calls to the same
         # function through custom properties. Give typed leaves unique names.
         code = '\n'.join(out)
@@ -82,7 +105,8 @@ def normalize(c, name, x, digits=14):
     put('mant', f'calc({ref("scaled")} / pow(10,{ref("carry")}))')
     chunks = []
     for i in range(0, digits, 6):
-        put(f'g{i}', f'--int(mod(round(down,{ref("mant")} / 1e{i}),1e6))')
+        chunk = quotient(ref('mant'), f'1e{i}')
+        put(f'g{i}', f'--int(mod({chunk},1e6))')
         chunks.append(f'{ref(f"g{i}")} * 1e{i}')
     put('abs', 'calc(' + ' + '.join(chunks) + ')')
     put('sign', f'--int(sign({x}))')
@@ -99,7 +123,8 @@ def format_number(c, name, x):
     put('point', f'--int(max(0,{ref("places")}))')
     put('mag', f'round({ref("abs")} * pow(10,min(0,{ref("places")})))')
     for i in range(12):
-        put(f'd{i}', f'--int(mod(round(down,{ref("mag")} / 1e{11-i}),10))')
+        digit = quotient(ref('mag'), f'1e{11-i}')
+        put(f'd{i}', f'--int(mod({digit},10))')
     end = ref('point')
     for i in range(1,12):
         end = when(f'{name}d{i}',0,end,f'--int(max({i},{ref("point")}))')
@@ -350,7 +375,8 @@ def registers(c):
     parts=[when('nminus',1,'"−"','""')]
     for j in range(1,13):
         p(f'hidden{j}',f'--int(max(0,sign({j} - var(--nsize))))')
-        p(f'input{j}',f'--int(mod(round(down,var(--nraw) / pow(10,var(--nsize) - {j})),10))')
+        digit = quotient(v('nraw'), f'pow(10,var(--nsize) - {j})')
+        p(f'input{j}',f'--int(mod({digit},10))')
         parts.append(when(f'hidden{j}',1,'""',f'--digit(var(--input{j})) '+when('decimal',j,'"."','""')))
     p('inputText',' '.join(parts))
     p('opposite',when('part','sign','empty','sign'))
@@ -376,7 +402,7 @@ def registers(c):
     frame('mult',1,v('polarity'))
 
 
-def engine():
+def engine(tape):
     c=Circuit()
     actions(c)
     math_wiring(c)
@@ -388,7 +414,7 @@ def engine():
     for i in range(DEPTH):
         c.put(f'nextlevel{i}',f'--int(max(0,sign(var(--ndepth) - {i})))')
     c.put('ghost',choose('ndepth',{i:f'"{")"*i}"' for i in range(1,DEPTH+1)},'""'))
-    return c.emit()
+    return c.emit(tape)
 
 
 SCI = [('shift','2nd'),('sin','sin'),('cos','cos'),('tan','tan'),('log','log'),
@@ -406,17 +432,43 @@ NAMES = {'del':'退格 / 撤销','ac':'清除当前算式','shift':'切换第二
          'open':'左括号','close':'右括号','equals':'计算结果','dot':'小数点'}
 
 
-def controls():
+def power_rules():
+    # The last tick still has a readout, but no label to accept another key.
+    # Use the same cursor for the key, battery and switch; no separate timer.
+    for used in range(STEPS + 1):
+        left = STEPS - used
+        percent = (100 * left + STEPS // 2) // STEPS
+        bars = (4 * left + STEPS - 1) // STEPS
+        power = 'empty' if not left else 'low' if bars == 1 else 'on'
+        key = f'.key .l{used}{{display:block}}' if left else ''
+        yield (f'@container style(--cursor:{used}){{{key}'
+               f'.engine{{--percent:"{percent}%";--bars:{bars};--power:{power}}}}}')
+
+
+def controls(tape):
     css=['.machine{--button:idle;--bank:c}',
          '@function --digit(--d <integer>) returns <string>{result:'+
          choose('d',{i:f'"{i}"' for i in range(10)},'""')+'}']
-    for active,nxt in zip('abc','bca'):
-        css += [f'.machine:has(.{active}:checked){{--bank:{active}}}',
-                f'@container style(--bank:{active}){{.key .{nxt}{{display:block}}}}']
+    keys = []
+    if tape:
+        css += ['.machine{--cursor:0;--ready:if(style(--button:idle):--i0(calc(1 + 1));else:0)}',
+                '@container style(--ready:2){.warning{display:none}}',
+                '.key label{display:none;position:absolute;inset:-3px -2px -5px;z-index:2;cursor:pointer;touch-action:manipulation}',
+                *power_rules()]
+    else:
+        for active,nxt in zip('abc','bca'):
+            css += [f'.machine:has(.{active}:checked){{--bank:{active}}}',
+                    f'@container style(--bank:{active}){{.key .{nxt}{{display:block}}}}']
     def button(key, title, body=None):
         name=escape(NAMES.get(key,title),quote=True)
-        css.append(f'.machine:has(.k-{key} :checked){{--button:{key}}}')
-        inputs=''.join(f'<input class="{s}" type="radio" name="press" aria-label="{name}" autocomplete="off">' for s in 'abc')
+        if tape:
+            j = len(keys)
+            keys.append(key)
+            css.append(f'.slot:has(>.b{j}:checked) + .port{{--button:{key}}}')
+            inputs = ''.join(f'<label class=l{i} for=p{i}k{j} aria-label="{name}"></label>' for i in range(STEPS))
+        else:
+            css.append(f'.machine:has(.k-{key} :checked){{--button:{key}}}')
+            inputs=''.join(f'<input class="{s}" type="radio" name="press" aria-label="{name}" autocomplete="off">' for s in 'abc')
         if body is None:
             body=f'<span>{title}</span>'
             if key in SECOND:
@@ -432,6 +484,40 @@ def controls():
     for i in range(HISTORY):
         css += [f'.k-h{i} span:after{{content:var(--nhtext{i})}}.k-h{i} strong:after{{content:var(--nhres{i})}}',
                 f'@container style(--nhused{i}:0){{.k-h{i}{{display:none}}}}']
+    if tape:
+        # One hidden radio group per step. A label on each visible key
+        # selects that key in the next free group, even on repeated taps.
+        start = ['<div class=tick>']
+        for i in range(STEPS):
+            start.append('<div hidden class=slot>')
+            start.extend(f'<input type=radio name=p{i} class=b{j} id=p{i}k{j}>' for j in range(len(keys)))
+            start.append(f'</div><div class=port style="--next:{i+1}"><div class=tick>\n')
+        blocks['START'] = ''.join(start)
+        blocks['END'] = '</div>' * (2*STEPS + 1)
+        # Shutting down hides the LCD and locks the keypad. The other side of
+        # the switch uses native form reset to clear every radio and turn on.
+        blocks['POWER'] = '''
+      <div class="power">
+        <input class="shutdown" type="checkbox" role="switch" checked autocomplete="off"
+               aria-label="电源，关机后重新开机会清空所有状态" title="关机（重新开机将全部复位）">
+        <button class="reset" type="reset" aria-label="开机并全部复位" title="开机并复位，清空输入、设置、记忆和历史"></button>
+        <i class="power-icon" aria-hidden="true"></i>
+        <div class="switch" aria-hidden="true"><b>ON</b><b>OFF</b><i></i></div>
+      </div>'''
+        blocks['BATTERY'] = '''
+          <div class="charge" title="剩余电量，每按一次键消耗一份电量">
+            <b class="power-alert" role="status"></b><b class="percent"></b>
+            <div class="battery" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+          </div>'''
+        blocks['FOOT'] = '<span class="power-hint" role="status">关机再开机可复位</span>'
+        blocks['POWER_GUIDE'] = (f'<p><b>电源</b>　满电可按 {STEPS} 次，AC、DEL 和面板操作也会耗电。'
+                                 '关机后再开机将清空算式、历史、Ans 和存储器，恢复 DEG 和满电。'
+                                 '电量耗尽会保留最后的显示，按右上角开关即可复位。</p>')
+        blocks['BROWSER'] = ''
+    else:
+        blocks.update(START='', END='', FOOT='<span class="tag">PURE CSS</span>',
+                      POWER='', POWER_GUIDE='', BROWSER='请使用新版 Edge / Chrome。',
+                      BATTERY='<div class="battery" aria-hidden="true"><i></i><i></i><i></i></div>')
     return blocks, '\n'.join(css)
 
 
@@ -464,18 +550,27 @@ def lcd():
     return cells,'\n'.join(funcs)+css
 
 
-def build():
+def build(tape=False):
     page=(HERE/'surface.html').read_text(encoding='utf-8')
-    blocks,keys=controls()
+    blocks,keys=controls(tape)
+    dest = OUT
+    if tape:
+        dest = OUT.with_name('VECTOR-WebKit.html')
+        page = page.replace('<main class="machine"', '<form autocomplete="off" class="machine"').replace('</main>', '</form>')
+        page = page.replace('请用新版 Chrome 或 Edge 打开。', '请使用支持这些功能的浏览器，如 Safari 27.3+ 或新版 Chrome / Edge。')
+        page = page.replace('</style>', (HERE/'power.css').read_text(encoding='utf-8') + '</style>')
+        page = page.replace('VECTOR SC-12 · 纯 CSS', 'VECTOR SC-12 · WebKit 实验版 · 纯 CSS')
     blocks['CELLS'],digits=lcd()
     for k,body in blocks.items():
         assert page.count(f'<!--{k}-->') == 1
         page=page.replace(f'<!--{k}-->',body)
-    page=page.replace('/*CIRCUIT*/','\n'.join([engine(),keys,digits]))
+    page=page.replace('/*CIRCUIT*/','\n'.join([engine(tape),keys,digits]))
     assert '<script' not in page.lower() and 'script-src \'none\'' in page
-    OUT.write_bytes(page.encode('utf-8'))
-    print(OUT.name,OUT.stat().st_size,'bytes')
+    dest.write_bytes(page.encode('utf-8'))
+    print(dest.name,dest.stat().st_size,'bytes')
 
 
 if __name__=='__main__':
-    build()
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--webkit', action='store_true', help='Build a bounded, animation-free key log instead of Blink registers')
+    build(parser.parse_args().webkit)
